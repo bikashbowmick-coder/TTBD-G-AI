@@ -1,0 +1,6 @@
+{
+  "name": "TTBD-G AI",
+  "description": "Admin-controlled Google Sheets and Gmail OAuth automation dashboard with bilingual English and Bangla interface, local agent monitoring, and Excel reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

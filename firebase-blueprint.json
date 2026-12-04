@@ -1,0 +1,526 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator preferences and dashboard settings (no passwords or OAuth tokens).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["system", "light", "dark"]
+        },
+        "inactivityMinutes": {
+          "type": "integer"
+        },
+        "emailSummaryEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "language", "theme", "inactivityMinutes", "emailSummaryEnabled", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Single-admin authorization and TOTP 2FA configuration state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "totpEnabled": {
+          "type": "boolean"
+        },
+        "totpVerifiedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "recoveryCodesRemaining": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "totpEnabled", "recoveryCodesRemaining", "createdAt", "updatedAt"]
+    },
+    "SheetConfig": {
+      "title": "SheetConfig",
+      "description": "Google Sheet metadata and aggregate counters (no Gmail account records stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "tabName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "headerValidated": {
+          "type": "boolean"
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_approval", "active", "paused", "error"]
+        },
+        "checkIntervalMinutes": {
+          "type": "integer"
+        },
+        "totalRows": {
+          "type": "integer"
+        },
+        "availableCount": {
+          "type": "integer"
+        },
+        "failedCount": {
+          "type": "integer"
+        },
+        "pendingCount": {
+          "type": "integer"
+        },
+        "verificationCount": {
+          "type": "integer"
+        },
+        "skippedCount": {
+          "type": "integer"
+        },
+        "lastProcessedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "spreadsheetId", "sheetTitle", "tabName", "headerValidated", "approved", "status", "checkIntervalMinutes", "totalRows", "availableCount", "failedCount", "pendingCount", "verificationCount", "skippedCount", "createdAt", "updatedAt"]
+    },
+    "ScheduleConfig": {
+      "title": "ScheduleConfig",
+      "description": "APScheduler interval configuration and missed-task approval state per sheet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetDocId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "intervalMinutes": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "missedTask": {
+          "type": "boolean"
+        },
+        "missedApproved": {
+          "type": "boolean"
+        },
+        "nextRunAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastRunAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sheetDocId", "spreadsheetId", "sheetTitle", "name", "intervalMinutes", "enabled", "missedTask", "missedApproved", "createdAt", "updatedAt"]
+    },
+    "AgentInstance": {
+      "title": "AgentInstance",
+      "description": "Windows Local Agent health telemetry and execution state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "osVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "agentVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["online", "offline", "running", "paused", "stopped"]
+        },
+        "centBrowserStatus": {
+          "type": "string",
+          "enum": ["ready", "missing", "running", "error"]
+        },
+        "internetStatus": {
+          "type": "string",
+          "enum": ["connected", "offline"]
+        },
+        "cpuPercent": {
+          "type": "integer"
+        },
+        "ramPercent": {
+          "type": "integer"
+        },
+        "runningSeconds": {
+          "type": "integer"
+        },
+        "activeSheetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "currentRow": {
+          "type": "integer"
+        },
+        "queueSize": {
+          "type": "integer"
+        },
+        "lastHeartbeatAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "hostname", "osVersion", "agentVersion", "status", "centBrowserStatus", "internetStatus", "cpuPercent", "ramPercent", "runningSeconds", "currentRow", "queueSize", "createdAt", "updatedAt"]
+    },
+    "SystemLog": {
+      "title": "SystemLog",
+      "description": "30-day retained activity or error log metadata (no passwords, tokens, or account PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["sheet", "oauth", "agent", "schedule", "report", "security"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "sheetDocId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "rowIndex": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "level", "category", "message", "createdAt", "expiresAt"]
+    },
+    "ProcessingReport": {
+      "title": "ProcessingReport",
+      "description": "Summary processing report metadata and email dispatch audit.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetDocId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "total": {
+          "type": "integer"
+        },
+        "available": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "pending": {
+          "type": "integer"
+        },
+        "verificationRequired": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "emailedTo": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "emailSent": {
+          "type": "boolean"
+        },
+        "exportFormat": {
+          "type": "string",
+          "enum": ["none", "simple_xlsx", "advanced_xlsx"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sheetDocId", "spreadsheetId", "sheetTitle", "total", "available", "failed", "pending", "verificationRequired", "skipped", "emailSent", "exportFormat", "createdAt"]
+    },
+    "OAuthMetadata": {
+      "title": "OAuthMetadata",
+      "description": "OAuth authorization metadata only (zero raw tokens or secrets stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["google_workspace"]
+        },
+        "accountLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "scopesSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "expired", "revoked", "authorization_required"]
+        },
+        "grantedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "provider", "accountLabel", "scopesSummary", "status", "grantedAt", "updatedAt"]
+    },
+    "InternalNotification": {
+      "title": "InternalNotification",
+      "description": "Dashboard internal notification item.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["missed_schedule", "security_challenge", "report_ready", "agent_offline", "system"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "type", "title", "message", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User preferences (language, theme, inactivity timeout)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Single-admin role and TOTP 2FA status."
+    },
+    "/sheets/{sheetDocId}": {
+      "schema": { "$ref": "#/entities/SheetConfig" },
+      "description": "Approved Google Sheet configurations and aggregate counts."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduleConfig" },
+      "description": "Sheet processing schedules and missed-task approvals."
+    },
+    "/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/AgentInstance" },
+      "description": "Windows Local Agent health and state."
+    },
+    "/logs/{logId}": {
+      "schema": { "$ref": "#/entities/SystemLog" },
+      "description": "30-day retained activity and error logs."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ProcessingReport" },
+      "description": "Summary report records."
+    },
+    "/oauthMetadata/{metaId}": {
+      "schema": { "$ref": "#/entities/OAuthMetadata" },
+      "description": "OAuth authorization status metadata."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/InternalNotification" },
+      "description": "Internal dashboard alerts."
+    }
+  }
+}

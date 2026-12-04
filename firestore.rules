@@ -1,0 +1,428 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'bikashbowmick5@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bikashbowmick5@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'language', 'theme',
+          'inactivityMinutes', 'emailSummaryEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'language', 'theme',
+          'inactivityMinutes', 'emailSummaryEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.language in ['en', 'bn'] &&
+        data.theme in ['system', 'light', 'dark'] &&
+        data.inactivityMinutes is int && data.inactivityMinutes >= 5 && data.inactivityMinutes <= 120 &&
+        data.emailSummaryEnabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'role', 'totpEnabled', 'recoveryCodesRemaining', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'role', 'totpEnabled', 'totpVerifiedAt', 'recoveryCodesRemaining', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role == 'admin' &&
+        data.totpEnabled is bool &&
+        (!('totpVerifiedAt' in data) || (data.totpVerifiedAt is string && data.totpVerifiedAt.size() <= 64)) &&
+        data.recoveryCodesRemaining is int && data.recoveryCodesRemaining >= 0 && data.recoveryCodesRemaining <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSheetConfig(data) {
+      return data.keys().hasAll([
+          'ownerId', 'spreadsheetId', 'sheetTitle', 'tabName', 'headerValidated',
+          'approved', 'status', 'checkIntervalMinutes', 'totalRows',
+          'availableCount', 'failedCount', 'pendingCount', 'verificationCount',
+          'skippedCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'spreadsheetId', 'sheetTitle', 'tabName', 'headerValidated',
+          'approved', 'status', 'checkIntervalMinutes', 'totalRows',
+          'availableCount', 'failedCount', 'pendingCount', 'verificationCount',
+          'skippedCount', 'lastProcessedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() >= 10 && data.spreadsheetId.size() <= 128 &&
+        data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sheetTitle is string && data.sheetTitle.size() >= 1 && data.sheetTitle.size() <= 160 &&
+        data.tabName is string && data.tabName.size() >= 1 && data.tabName.size() <= 100 &&
+        data.headerValidated is bool &&
+        data.approved is bool &&
+        data.status in ['pending_approval', 'active', 'paused', 'error'] &&
+        data.checkIntervalMinutes is int && data.checkIntervalMinutes >= 1 && data.checkIntervalMinutes <= 10080 &&
+        data.totalRows is int && data.totalRows >= 0 && data.totalRows <= 1000000 &&
+        data.availableCount is int && data.availableCount >= 0 &&
+        data.failedCount is int && data.failedCount >= 0 &&
+        data.pendingCount is int && data.pendingCount >= 0 &&
+        data.verificationCount is int && data.verificationCount >= 0 &&
+        data.skippedCount is int && data.skippedCount >= 0 &&
+        (!('lastProcessedAt' in data) || (data.lastProcessedAt is string && data.lastProcessedAt.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleConfig(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sheetDocId', 'spreadsheetId', 'sheetTitle', 'name',
+          'intervalMinutes', 'enabled', 'missedTask', 'missedApproved', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sheetDocId', 'spreadsheetId', 'sheetTitle', 'name',
+          'intervalMinutes', 'enabled', 'missedTask', 'missedApproved', 'nextRunAt', 'lastRunAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.sheetDocId is string && isValidId(data.sheetDocId) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() >= 10 && data.spreadsheetId.size() <= 128 &&
+        data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sheetTitle is string && data.sheetTitle.size() >= 1 && data.sheetTitle.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.intervalMinutes is int && data.intervalMinutes >= 1 && data.intervalMinutes <= 10080 &&
+        data.enabled is bool &&
+        data.missedTask is bool &&
+        data.missedApproved is bool &&
+        (!('nextRunAt' in data) || (data.nextRunAt is string && data.nextRunAt.size() <= 64)) &&
+        (!('lastRunAt' in data) || (data.lastRunAt is string && data.lastRunAt.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAgentInstance(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'hostname', 'osVersion', 'agentVersion', 'status',
+          'centBrowserStatus', 'internetStatus', 'cpuPercent', 'ramPercent',
+          'runningSeconds', 'currentRow', 'queueSize', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'hostname', 'osVersion', 'agentVersion', 'status',
+          'centBrowserStatus', 'internetStatus', 'cpuPercent', 'ramPercent',
+          'runningSeconds', 'activeSheetId', 'currentRow', 'queueSize', 'lastHeartbeatAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.hostname is string && data.hostname.size() >= 1 && data.hostname.size() <= 100 &&
+        data.osVersion is string && data.osVersion.size() >= 1 && data.osVersion.size() <= 80 &&
+        data.agentVersion is string && data.agentVersion.size() >= 1 && data.agentVersion.size() <= 32 &&
+        data.status in ['online', 'offline', 'running', 'paused', 'stopped'] &&
+        data.centBrowserStatus in ['ready', 'missing', 'running', 'error'] &&
+        data.internetStatus in ['connected', 'offline'] &&
+        data.cpuPercent is int && data.cpuPercent >= 0 && data.cpuPercent <= 100 &&
+        data.ramPercent is int && data.ramPercent >= 0 && data.ramPercent <= 100 &&
+        data.runningSeconds is int && data.runningSeconds >= 0 &&
+        (!('activeSheetId' in data) || (data.activeSheetId is string && data.activeSheetId.size() <= 128)) &&
+        data.currentRow is int && data.currentRow >= 0 &&
+        data.queueSize is int && data.queueSize >= 0 && data.queueSize <= 2 &&
+        (!('lastHeartbeatAt' in data) || (data.lastHeartbeatAt is string && data.lastHeartbeatAt.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSystemLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'level', 'category', 'message', 'createdAt', 'expiresAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'level', 'category', 'message', 'sheetDocId', 'rowIndex', 'createdAt', 'expiresAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.level in ['info', 'warning', 'error'] &&
+        data.category in ['sheet', 'oauth', 'agent', 'schedule', 'report', 'security'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        (!('sheetDocId' in data) || (data.sheetDocId is string && data.sheetDocId.size() <= 128)) &&
+        (!('rowIndex' in data) || (data.rowIndex is int && data.rowIndex >= 0)) &&
+        data.createdAt is timestamp &&
+        data.expiresAt is string && data.expiresAt.size() <= 64;
+    }
+
+    function isValidProcessingReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sheetDocId', 'spreadsheetId', 'sheetTitle', 'total',
+          'available', 'failed', 'pending', 'verificationRequired', 'skipped',
+          'emailSent', 'exportFormat', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sheetDocId', 'spreadsheetId', 'sheetTitle', 'total',
+          'available', 'failed', 'pending', 'verificationRequired', 'skipped',
+          'emailedTo', 'emailSent', 'exportFormat', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.sheetDocId is string && isValidId(data.sheetDocId) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() >= 10 && data.spreadsheetId.size() <= 128 &&
+        data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sheetTitle is string && data.sheetTitle.size() >= 1 && data.sheetTitle.size() <= 160 &&
+        data.total is int && data.total >= 0 &&
+        data.available is int && data.available >= 0 &&
+        data.failed is int && data.failed >= 0 &&
+        data.pending is int && data.pending >= 0 &&
+        data.verificationRequired is int && data.verificationRequired >= 0 &&
+        data.skipped is int && data.skipped >= 0 &&
+        (!('emailedTo' in data) || (data.emailedTo is string && data.emailedTo.size() <= 254)) &&
+        data.emailSent is bool &&
+        data.exportFormat in ['none', 'simple_xlsx', 'advanced_xlsx'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOAuthMetadata(data) {
+      return data.keys().hasAll([
+          'ownerId', 'provider', 'accountLabel', 'scopesSummary', 'status', 'grantedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'provider', 'accountLabel', 'scopesSummary', 'status', 'grantedAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.provider == 'google_workspace' &&
+        data.accountLabel is string && data.accountLabel.size() >= 1 && data.accountLabel.size() <= 160 &&
+        data.scopesSummary is string && data.scopesSummary.size() >= 1 && data.scopesSummary.size() <= 400 &&
+        data.status in ['active', 'expired', 'revoked', 'authorization_required'] &&
+        data.grantedAt is string && data.grantedAt.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInternalNotification(data) {
+      return data.keys().hasAll([
+          'ownerId', 'type', 'title', 'message', 'read', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'type', 'title', 'message', 'read', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.type in ['missed_schedule', 'security_challenge', 'report_ready', 'agent_offline', 'system'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Preferences (strictly owner-isolated PII)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow create: if isValidId(uid) && isOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'language', 'theme', 'inactivityMinutes', 'emailSummaryEnabled', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 2. Single-Admin Records (prevent self-assigned roles)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow create: if isValidId(uid) && isBootstrappedAdmin() &&
+        request.auth.uid == uid &&
+        isValidAdminRecord(incoming(), uid) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isOwner(uid) && isAdmin() &&
+        isValidAdminRecord(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'totpEnabled', 'totpVerifiedAt', 'recoveryCodesRemaining', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 3. Google Sheets Configs
+    match /sheets/{sheetDocId} {
+      allow get: if isValidId(sheetDocId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(sheetDocId) && isAdmin() &&
+        isValidSheetConfig(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sheetDocId) && isAdmin() &&
+        existing().ownerId == request.auth.uid &&
+        isValidSheetConfig(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().spreadsheetId == existing().spreadsheetId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sheetTitle', 'tabName', 'headerValidated', 'approved', 'status',
+          'checkIntervalMinutes', 'totalRows', 'availableCount', 'failedCount',
+          'pendingCount', 'verificationCount', 'skippedCount', 'lastProcessedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sheetDocId) && isAdmin() && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Schedules (Master Gate: must link to existing Sheet owned by admin)
+    match /schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(scheduleId) && isAdmin() &&
+        isValidScheduleConfig(incoming()) &&
+        exists(/databases/$(database)/documents/sheets/$(incoming().sheetDocId)) &&
+        get(/databases/$(database)/documents/sheets/$(incoming().sheetDocId)).data.ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId) && isAdmin() &&
+        existing().ownerId == request.auth.uid &&
+        isValidScheduleConfig(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().sheetDocId == existing().sheetDocId &&
+        incoming().spreadsheetId == existing().spreadsheetId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sheetTitle', 'name', 'intervalMinutes', 'enabled', 'missedTask',
+          'missedApproved', 'nextRunAt', 'lastRunAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(scheduleId) && isAdmin() && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Local Agents
+    match /agents/{agentId} {
+      allow get: if isValidId(agentId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(agentId) && isAdmin() &&
+        isValidAgentInstance(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(agentId) && isAdmin() &&
+        existing().ownerId == request.auth.uid &&
+        isValidAgentInstance(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'hostname', 'osVersion', 'agentVersion', 'status',
+          'centBrowserStatus', 'internetStatus', 'cpuPercent', 'ramPercent',
+          'runningSeconds', 'activeSheetId', 'currentRow', 'queueSize', 'lastHeartbeatAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(agentId) && isAdmin() && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. System Logs (Activity & Error Logs)
+    match /logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidSystemLog(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin() && existing().ownerId == request.auth.uid;
+    }
+
+    // 7. Processing Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(reportId) && isAdmin() &&
+        isValidProcessingReport(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() &&
+        existing().ownerId == request.auth.uid &&
+        isValidProcessingReport(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().sheetDocId == existing().sheetDocId &&
+        incoming().spreadsheetId == existing().spreadsheetId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'emailedTo', 'emailSent', 'exportFormat'
+        ]);
+      allow delete: if false;
+    }
+
+    // 8. OAuth Metadata
+    match /oauthMetadata/{metaId} {
+      allow get: if isValidId(metaId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(metaId) && isAdmin() &&
+        isValidOAuthMetadata(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(metaId) && isAdmin() &&
+        existing().ownerId == request.auth.uid &&
+        isValidOAuthMetadata(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().provider == existing().provider &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'accountLabel', 'scopesSummary', 'status', 'grantedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(metaId) && isAdmin() && existing().ownerId == request.auth.uid;
+    }
+
+    // 9. Internal Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isAdmin() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(notifId) && isAdmin() &&
+        isValidInternalNotification(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isAdmin() &&
+        existing().ownerId == request.auth.uid &&
+        isValidInternalNotification(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().type == existing().type &&
+        incoming().title == existing().title &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notifId) && isAdmin() && existing().ownerId == request.auth.uid;
+    }
+  }
+}
